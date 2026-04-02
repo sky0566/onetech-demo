@@ -1,0 +1,37 @@
+export default defineAppConfig({
+  pages: [
+    'pages/index/index',
+    'pages/products/index',
+    'pages/products/detail',
+    'pages/cart/index',
+    'pages/user/index',
+    'pages/auth/index',
+    'pages/checkout/index',
+    'pages/payment/index',
+    'pages/articles/index',
+    'pages/articles/detail',
+    'pages/user/orders/index',
+    'pages/user/orders/detail',
+    'pages/user/addresses/index',
+    'pages/user/favorites/index',
+    'pages/user/coupons/index',
+  ],
+  tabBar: {
+    color: '#999999',
+    selectedColor: '#e93323',
+    backgroundColor: '#ffffff',
+    borderStyle: 'black',
+    list: [
+      { pagePath: 'pages/index/index', text: '首页', iconPath: 'assets/tab-home.png', selectedIconPath: 'assets/tab-home-active.png' },
+      { pagePath: 'pages/products/index', text: '分类', iconPath: 'assets/tab-cate.png', selectedIconPath: 'assets/tab-cate-active.png' },
+      { pagePath: 'pages/cart/index', text: '购物车', iconPath: 'assets/tab-cart.png', selectedIconPath: 'assets/tab-cart-active.png' },
+      { pagePath: 'pages/user/index', text: '我的', iconPath: 'assets/tab-user.png', selectedIconPath: 'assets/tab-user-active.png' },
+    ],
+  },
+  window: {
+    backgroundTextStyle: 'light',
+    navigationBarBackgroundColor: '#e93323',
+    navigationBarTitleText: 'ONETECH',
+    navigationBarTextStyle: 'white',
+  },
+})

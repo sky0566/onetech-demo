@@ -1,0 +1,42 @@
+.detail-page { background: #f5f5f5; min-height: 100vh; padding-bottom: 100px; }
+.loading { text-align: center; padding: 40px; color: #999; }
+.img-swiper { background: #fff; height: 375px; }
+.main-img { width: 100%; height: 375px; }
+
+.price-section { background: #fff; padding: 12px; }
+.price-row { display: flex; align-items: baseline; gap: 8px; }
+.price-curr { color: #e93323; font-size: 24px; font-weight: bold; }
+.price-ot { color: #999; font-size: 14px; text-decoration: line-through; }
+.sales-text { font-size: 12px; color: #999; margin-top: 4px; }
+
+.name-section { background: #fff; padding: 12px; margin-top: 8px; }
+.product-name { font-size: 16px; font-weight: bold; color: #333; line-height: 1.5; }
+.product-desc { display: block; font-size: 13px; color: #666; margin-top: 6px; }
+
+.quantity-section { background: #fff; padding: 12px; margin-top: 8px; display: flex; align-items: center; justify-content: space-between; }
+.qty-label { font-size: 14px; color: #333; }
+
+.content-section { background: #fff; padding: 12px; margin-top: 8px; }
+.content-title { font-size: 16px; font-weight: bold; color: #333; margin-bottom: 10px; display: block; }
+
+.bottom-bar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: flex; align-items: center;
+  background: #fff; padding: 8px 12px; padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.06);
+  z-index: 100;
+}
+.bottom-icons { display: flex; gap: 16px; margin-right: 12px; }
+.bottom-icon { display: flex; flex-direction: column; align-items: center; }
+.icon-text { font-size: 20px; }
+.fav-active { color: #e93323; }
+.icon-label { font-size: 10px; color: #666; }
+.bottom-btns { display: flex; flex: 1; gap: 0; }
+.btn-cart {
+  flex: 1; text-align: center; padding: 10px 0; font-size: 14px; color: #fff;
+  background: #ff9800; border-radius: 20px 0 0 20px;
+}
+.btn-buy {
+  flex: 1; text-align: center; padding: 10px 0; font-size: 14px; color: #fff;
+  background: #e93323; border-radius: 0 20px 20px 0;
+}

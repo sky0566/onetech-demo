@@ -1,0 +1,855 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================
+// M0: System Infrastructure
+// ============================================================
+
+model SystemAdmin {
+  id        Int      @id @default(autoincrement())
+  account   String   @unique @db.VarChar(32)
+  password  String   @db.VarChar(255)
+  realName  String   @db.VarChar(64)
+  phone     String?  @db.VarChar(20)
+  avatarUrl String?  @db.VarChar(500)
+  status    Boolean  @default(true)
+  lastIp    String?  @db.VarChar(45)
+  lastLogin DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  roles     SystemAdminRole[]
+  logs      SystemLog[]
+
+  @@map("system_admins")
+}
+
+model SystemRole {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(64)
+  remark    String?  @db.VarChar(255)
+  status    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  admins    SystemAdminRole[]
+  menus     SystemRoleMenu[]
+
+  @@map("system_roles")
+}
+
+model SystemAdminRole {
+  adminId Int
+  roleId  Int
+
+  admin   SystemAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  role    SystemRole  @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([adminId, roleId])
+  @@map("system_admin_roles")
+}
+
+model SystemMenu {
+  id        Int      @id @default(autoincrement())
+  parentId  Int      @default(0)
+  name      String   @db.VarChar(64)
+  icon      String?  @db.VarChar(64)
+  path      String?  @db.VarChar(255)
+  component String?  @db.VarChar(255)
+  permission String? @db.VarChar(128)
+  menuType  Int      @default(1) // 1=directory 2=menu 3=button
+  sort      Int      @default(0)
+  isShow    Boolean  @default(true)
+  status    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  roles     SystemRoleMenu[]
+
+  @@map("system_menus")
+}
+
+model SystemRoleMenu {
+  roleId Int
+  menuId Int
+
+  role   SystemRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  menu   SystemMenu @relation(fields: [menuId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, menuId])
+  @@map("system_role_menus")
+}
+
+model SystemConfig {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique @db.VarChar(128)
+  value     String   @db.Text
+  type      String   @default("text") @db.VarChar(32) // text, number, boolean, json, image
+  groupName String   @default("basic") @db.VarChar(64)
+  label     String   @db.VarChar(128)
+  remark    String?  @db.VarChar(255)
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("system_configs")
+}
+
+model SystemLog {
+  id        Int      @id @default(autoincrement())
+  adminId   Int?
+  adminName String   @db.VarChar(64)
+  module    String   @db.VarChar(64)
+  action    String   @db.VarChar(255)
+  method    String   @db.VarChar(10)
+  path      String   @db.VarChar(255)
+  ip        String?  @db.VarChar(45)
+  userAgent String?  @db.Text
+  payload   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  admin     SystemAdmin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([adminId])
+  @@index([createdAt])
+  @@map("system_logs")
+}
+
+model SystemAttachmentCategory {
+  id        Int      @id @default(autoincrement())
+  parentId  Int      @default(0)
+  name      String   @db.VarChar(64)
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  attachments SystemAttachment[]
+
+  @@map("system_attachment_categories")
+}
+
+model SystemAttachment {
+  id         Int      @id @default(autoincrement())
+  name       String   @db.VarChar(255)
+  path       String   @db.VarChar(500)
+  mimeType   String   @db.VarChar(128)
+  size       Int
+  categoryId Int?
+  createdAt  DateTime @default(now())
+
+  category   SystemAttachmentCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([categoryId])
+  @@map("system_attachments")
+}
+
+// ============================================================
+// M1: User Management
+// ============================================================
+
+model User {
+  id          Int       @id @default(autoincrement())
+  nickname    String    @db.VarChar(64)
+  phone       String?   @unique @db.VarChar(20)
+  email       String?   @unique @db.VarChar(128)
+  password    String?   @db.VarChar(255)
+  avatarUrl   String?   @db.VarChar(500)
+  realName    String?   @db.VarChar(64)
+  birthday    DateTime?
+  sex         Int       @default(0) // 0=unknown 1=male 2=female
+  balance     Int       @default(0) // cents
+  integral    Int       @default(0) // points
+  experience  Int       @default(0)
+  isPromoter  Boolean   @default(false)
+  promoterId  Int?
+  groupId     Int?
+  levelId     Int?
+  status      Boolean   @default(true)
+  lastIp      String?   @db.VarChar(45)
+  lastLogin   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  group       UserGroup?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  level       UserLevel?  @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  promoter    User?       @relation("UserPromoter", fields: [promoterId], references: [id], onDelete: SetNull)
+  referrals   User[]      @relation("UserPromoter")
+  tags        UserTagRelation[]
+  addresses   UserAddress[]
+  orders      Order[]
+  cartItems   CartItem[]
+  favorites   UserFavorite[]
+  coupons     UserCoupon[]
+  balanceLogs UserBalanceLog[]
+  integralLogs UserIntegralLog[]
+  rechargeOrders RechargeOrder[]
+
+  @@index([groupId])
+  @@index([levelId])
+  @@index([promoterId])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model UserGroup {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+
+  @@map("user_groups")
+}
+
+model UserTag {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique @db.VarChar(64)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     UserTagRelation[]
+
+  @@map("user_tags")
+}
+
+model UserTagRelation {
+  userId Int
+  tagId  Int
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag    UserTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tagId])
+  @@map("user_tag_relations")
+}
+
+model UserLevel {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(64)
+  grade       Int      @unique // level grade for ordering
+  icon        String?  @db.VarChar(500)
+  experience  Int      @default(0) // required experience
+  discount    Int      @default(100) // discount percentage (100 = no discount)
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+
+  @@map("user_levels")
+}
+
+model UserAddress {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  realName   String   @db.VarChar(64)
+  phone      String   @db.VarChar(20)
+  province   String   @db.VarChar(64)
+  city       String   @db.VarChar(64)
+  district   String   @db.VarChar(64)
+  detail     String   @db.VarChar(255)
+  postCode   String?  @db.VarChar(10)
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_addresses")
+}
+
+model UserBalanceLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  type      String   @db.VarChar(32) // recharge, consume, refund, system
+  amount    Int      // cents, positive=income, negative=expense
+  balance   Int      // balance after change
+  remark    String?  @db.VarChar(255)
+  orderId   Int?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("user_balance_logs")
+}
+
+model UserIntegralLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  type      String   @db.VarChar(32) // order, sign, system
+  amount    Int      // positive=gain, negative=consume
+  balance   Int      // integral after change
+  remark    String?  @db.VarChar(255)
+  orderId   Int?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("user_integral_logs")
+}
+
+// ============================================================
+// M2: Product Management
+// ============================================================
+
+model ProductCategory {
+  id        Int      @id @default(autoincrement())
+  parentId  Int      @default(0)
+  name      String   @db.VarChar(64)
+  icon      String?  @db.VarChar(500)
+  sort      Int      @default(0)
+  isShow    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products  Product[]
+
+  @@map("product_categories")
+}
+
+model Product {
+  id            Int      @id @default(autoincrement())
+  name          String   @db.VarChar(255)
+  image         String   @db.VarChar(500)
+  images        String   @db.Text // JSON array of image URLs
+  categoryId    Int?
+  keyword       String?  @db.VarChar(255)
+  description   String?  @db.Text
+  content       String?  @db.Text // rich text
+  price         Int      // min price, cents
+  otPrice       Int      @default(0) // original price, cents
+  cost          Int      @default(0) // cost price, cents
+  stock         Int      @default(0) // total stock
+  sales         Int      @default(0) // total sales
+  unitName      String   @default("件") @db.VarChar(16)
+  sort          Int      @default(0)
+  isHot         Boolean  @default(false)
+  isBest        Boolean  @default(false)
+  isNew         Boolean  @default(false)
+  isBenefit     Boolean  @default(false)
+  isGood        Boolean  @default(false)
+  specType      Boolean  @default(false) // false=single, true=multi-spec
+  givIntegral   Int      @default(0)
+  ficti         Int      @default(0) // virtual sales
+  browse        Int      @default(0) // views
+  status        Int      @default(1) // 0=off-sale 1=on-sale 2=sold-out
+  isRecycle     Boolean  @default(false)
+  isPostage     Boolean  @default(true) // free shipping
+  postageId     Int?     // shipping template id
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  category      ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  skus          ProductSku[]
+  attrs         ProductAttr[]
+  reviews       ProductReview[]
+  orderItems    OrderItem[]
+  cartItems     CartItem[]
+  favorites     UserFavorite[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("products")
+}
+
+model ProductAttr {
+  id        Int    @id @default(autoincrement())
+  productId Int
+  name      String @db.VarChar(64) // e.g. "颜色", "尺寸"
+  values    String @db.Text // JSON array: ["红色","蓝色"]
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_attrs")
+}
+
+model ProductSku {
+  id        Int    @id @default(autoincrement())
+  productId Int
+  specs     String @db.VarChar(255) // e.g. "红色,XL"
+  price     Int    // cents
+  otPrice   Int    @default(0)
+  cost      Int    @default(0)
+  stock     Int    @default(0)
+  sales     Int    @default(0)
+  image     String? @db.VarChar(500)
+  barCode   String? @db.VarChar(64)
+  weight    Int    @default(0) // grams
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId])
+  @@map("product_skus")
+}
+
+model ProductReview {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  userId    Int
+  orderId   Int?
+  score     Int      @default(5) // 1-5
+  content   String?  @db.Text
+  images    String?  @db.Text // JSON array
+  isReply   Boolean  @default(false)
+  reply     String?  @db.Text
+  isShow    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([userId])
+  @@map("product_reviews")
+}
+
+model ShippingTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(64)
+  type      Int      @default(1) // 1=by quantity 2=by weight 3=by volume
+  appoint   Boolean  @default(false) // area-specific
+  sort      Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  regions   ShippingTemplateRegion[]
+
+  @@map("shipping_templates")
+}
+
+model ShippingTemplateRegion {
+  id         Int    @id @default(autoincrement())
+  templateId Int
+  cityIds    String @db.Text // JSON array of city IDs
+  first      Int    @default(1) // first N items
+  firstPrice Int    @default(0) // price for first N, cents
+  renewal    Int    @default(1) // additional N items
+  renewalPrice Int  @default(0) // price for additional N, cents
+
+  template   ShippingTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId])
+  @@map("shipping_template_regions")
+}
+
+// ============================================================
+// M3: Order Management
+// ============================================================
+
+model Order {
+  id            Int      @id @default(autoincrement())
+  orderNo       String   @unique @db.VarChar(32)
+  userId        Int
+  totalPrice    Int      // cents
+  payPrice      Int      // cents (after discount)
+  payPostage    Int      @default(0) // shipping fee cents
+  couponPrice   Int      @default(0) // coupon discount cents
+  integralPrice Int      @default(0) // integral discount cents
+  payType       String?  @db.VarChar(32) // wechat, alipay, balance, offline
+  paidAt        DateTime?
+  status        Int      @default(0) // 0=pending 1=paid 2=shipped 3=received 4=completed 5=cancelled
+  refundStatus  Int      @default(0) // 0=none 1=applied 2=refunding 3=refunded
+  deliveryType  String?  @db.VarChar(32) // express, pickup
+  deliveryName  String?  @db.VarChar(64)
+  deliveryNo    String?  @db.VarChar(64)
+  realName      String   @db.VarChar(64)
+  phone         String   @db.VarChar(20)
+  province      String   @db.VarChar(64)
+  city          String   @db.VarChar(64)
+  district      String   @db.VarChar(64)
+  address       String   @db.VarChar(255)
+  remark        String?  @db.VarChar(500)
+  adminRemark   String?  @db.VarChar(500)
+  couponId      Int?
+  useIntegral   Int      @default(0)
+  gainIntegral  Int      @default(0)
+  isVerify      Boolean  @default(false) // for pickup orders
+  verifyCode    String?  @db.VarChar(16)
+  verifiedAt    DateTime?
+  cancelledAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id])
+  items         OrderItem[]
+  refunds       OrderRefund[]
+  statusLogs    OrderStatusLog[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          Int    @id @default(autoincrement())
+  orderId     Int
+  productId   Int
+  skuId       Int?
+  productName String @db.VarChar(255)
+  image       String @db.VarChar(500)
+  specs       String? @db.VarChar(255)
+  price       Int    // unit price, cents
+  quantity    Int
+  totalPrice  Int    // cents
+
+  order       Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product     Product    @relation(fields: [productId], references: [id])
+  sku         ProductSku? @relation(fields: [skuId], references: [id])
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model OrderStatusLog {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  status    Int
+  message   String   @db.VarChar(255)
+  operator  String?  @db.VarChar(64) // admin name or 'system'
+  createdAt DateTime @default(now())
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_status_logs")
+}
+
+model OrderRefund {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  refundNo    String   @unique @db.VarChar(32)
+  reason      String   @db.VarChar(255)
+  refundPrice Int      // cents
+  images      String?  @db.Text
+  status      Int      @default(0) // 0=pending 1=approved 2=rejected 3=refunded
+  remark      String?  @db.VarChar(500)
+  adminRemark String?  @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  order       Order    @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@map("order_refunds")
+}
+
+// ============================================================
+// M4: Marketing Center
+// ============================================================
+
+model Coupon {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(128)
+  type        Int      @default(1) // 1=store coupon 2=product coupon
+  money       Int      // discount amount, cents
+  minPrice    Int      @default(0) // min order amount for use, cents
+  total       Int      @default(0) // total quantity, 0=unlimited
+  used        Int      @default(0)
+  received    Int      @default(0)
+  startTime   DateTime?
+  endTime     DateTime?
+  isPermanent Boolean  @default(false)
+  status      Boolean  @default(true)
+  isDel       Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products    CouponProduct[]
+  users       UserCoupon[]
+
+  @@map("coupons")
+}
+
+model CouponProduct {
+  id        Int @id @default(autoincrement())
+  couponId  Int
+  productId Int
+
+  coupon    Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@index([couponId])
+  @@map("coupon_products")
+}
+
+model UserCoupon {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  couponId  Int
+  status    Int      @default(0) // 0=unused 1=used 2=expired
+  usedAt    DateTime?
+  orderId   Int?
+  createdAt DateTime @default(now())
+
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coupon    Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([couponId])
+  @@map("user_coupons")
+}
+
+model BargainActivity {
+  id          Int      @id @default(autoincrement())
+  productId   Int
+  title       String   @db.VarChar(255)
+  image       String   @db.VarChar(500)
+  price       Int      // bargain start price, cents
+  minPrice    Int      // minimum bargain price, cents
+  quota       Int      @default(0) // total quota
+  used        Int      @default(0)
+  peopleNum   Int      @default(3) // people needed
+  startTime   DateTime
+  endTime     DateTime
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("bargain_activities")
+}
+
+model GroupBuyActivity {
+  id          Int      @id @default(autoincrement())
+  productId   Int
+  title       String   @db.VarChar(255)
+  image       String   @db.VarChar(500)
+  price       Int      // group buy price, cents
+  quota       Int      @default(0)
+  used        Int      @default(0)
+  peopleNum   Int      @default(2)
+  startTime   DateTime
+  endTime     DateTime
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("group_buy_activities")
+}
+
+model FlashSaleActivity {
+  id          Int      @id @default(autoincrement())
+  title       String   @db.VarChar(255)
+  info        String?  @db.VarChar(255)
+  startTime   DateTime
+  endTime     DateTime
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items       FlashSaleItem[]
+
+  @@map("flash_sale_activities")
+}
+
+model FlashSaleItem {
+  id          Int    @id @default(autoincrement())
+  activityId  Int
+  productId   Int
+  price       Int    // flash sale price, cents
+  quota       Int    @default(0)
+  used        Int    @default(0)
+  sort        Int    @default(0)
+
+  activity    FlashSaleActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+  @@map("flash_sale_items")
+}
+
+model SignConfig {
+  id        Int      @id @default(autoincrement())
+  day       Int      @unique // day N
+  integral  Int      @default(0)
+  experience Int     @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sign_configs")
+}
+
+model UserSign {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  day       Int
+  integral  Int      @default(0)
+  experience Int     @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("user_signs")
+}
+
+model RechargeOrder {
+  id        Int      @id @default(autoincrement())
+  orderNo   String   @unique @db.VarChar(32)
+  userId    Int
+  price     Int      // paid amount, cents
+  givePrice Int      @default(0) // bonus amount, cents
+  payType   String?  @db.VarChar(32)
+  paid      Boolean  @default(false)
+  paidAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("recharge_orders")
+}
+
+// ============================================================
+// M5: Distribution
+// ============================================================
+
+model DistributionConfig {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique @db.VarChar(64)
+  value     String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("distribution_configs")
+}
+
+model DistributionLevel {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(64)
+  grade       Int      @unique
+  icon        String?  @db.VarChar(500)
+  oneRate     Int      @default(0) // first level commission rate (per mille)
+  twoRate     Int      @default(0) // second level
+  orderCount  Int      @default(0) // required orders to upgrade
+  orderAmount Int      @default(0) // required amount to upgrade, cents
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("distribution_levels")
+}
+
+model DistributionLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int      // promoter user id
+  orderId     Int
+  orderAmount Int      // order amount, cents
+  level       Int      @default(1) // 1=first level 2=second level
+  rate        Int      // commission rate per mille
+  amount      Int      // commission amount, cents
+  status      Int      @default(0) // 0=pending 1=settled 2=cancelled
+  settledAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([orderId])
+  @@map("distribution_logs")
+}
+
+// ============================================================
+// M6: Finance
+// ============================================================
+
+model WithdrawRequest {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  amount      Int      // cents
+  realName    String   @db.VarChar(64)
+  bankName    String?  @db.VarChar(64)
+  bankCard    String?  @db.VarChar(32)
+  wechatNo    String?  @db.VarChar(64)
+  alipayNo    String?  @db.VarChar(64)
+  withdrawType String  @db.VarChar(32) // bank, wechat, alipay
+  status      Int      @default(0) // 0=pending 1=approved 2=rejected 3=completed
+  remark      String?  @db.VarChar(255)
+  adminRemark String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+  @@map("withdraw_requests")
+}
+
+// ============================================================
+// M7: Content Management
+// ============================================================
+
+model ArticleCategory {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(64)
+  sort      Int      @default(0)
+  status    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  articles  Article[]
+
+  @@map("article_categories")
+}
+
+model Article {
+  id          Int      @id @default(autoincrement())
+  categoryId  Int?
+  title       String   @db.VarChar(255)
+  author      String?  @db.VarChar(64)
+  image       String?  @db.VarChar(500)
+  synopsis    String?  @db.VarChar(500)
+  content     String   @db.Text
+  views       Int      @default(0)
+  sort        Int      @default(0)
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  category    ArticleCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([categoryId])
+  @@map("articles")
+}
+
+// ============================================================
+// M8: Shopping Cart & Favorites
+// ============================================================
+
+model CartItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  skuId     Int?
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId, skuId])
+  @@map("cart_items")
+}
+
+model UserFavorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  productId Int
+  createdAt DateTime @default(now())
+
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@map("user_favorites")
+}
